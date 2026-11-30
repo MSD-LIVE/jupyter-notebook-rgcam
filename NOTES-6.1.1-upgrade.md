@@ -6,6 +6,8 @@ Date: 2026-11-25. Base: `msdlive-platform` branch `emudhra-ca-update-v2`
 
 ## What changed in `Dockerfile`
 
+- **`ARG BASE_TAG=latest` before `FROM`** (`FROM ...datascience-notebook:${BASE_TAG}`). The shared build workflow (`msd-live/build-jupyter-notebook`)
+  passes `--build-arg BASE_TAG=dev` for `dev` builds and `latest` for `main`, so `dev` images build on the base's `:dev` tag. Local builds default to `latest`.
 - **One `mamba install`** replaces `conda install -c conda-forge imagemagick`, the CRAN `magick` build, `conda install udunits libgdal gdal geos proj`
   and `conda install r-terra r-sf`. It installs `imagemagick udunits libgdal gdal geos proj r-magick r-terra r-sf` from conda-forge.
   `conda install` fails on the new base (`PackagesNotFoundInChannelsError: blas*.*`), and compiling `magick` from CRAN cannot find conda's Magick++ headers.
@@ -19,7 +21,7 @@ Resulting versions: R 4.5.3, GDAL 3.13.3, PROJ 9.9.0, GEOS 3.14.1, Java 11.0.33 
 
 ## How it was tested (2026-11-25)
 
-- Built without editing `FROM` (it is still `...datascience-notebook:latest`, which on GHCR is still the old image):
+- Built with the default `BASE_TAG=latest` (on GHCR that is still the old image), overriding the base via build context:
   `docker build --build-context ghcr.io/msd-live/jupyter/datascience-notebook:latest=docker-image://msdlive-notebook:test -t rgcam-newbase:test .`
   where `msdlive-notebook:test` is the local base image build from `msdlive-platform/jupyter/base-jupyter-notebook`.
 - Ran all cells of `rgcam`, `rchart` and `rmap` against the real training database: no errors. 1, 16 and 10 plots/maps; roughly 30 s, 70 s and 65 s.
@@ -48,11 +50,9 @@ that is presumably how production is set up.
 
 - [ ] `docker-compose.yml` has no base-image setting: it builds `Dockerfile`, whose `FROM` is `...datascience-notebook:latest`. Until the new base is on GHCR as `latest`
       it builds on the **old** base. Test with the `--build-context` command above, or wait for the push.
-- [ ] The base-image workflow tags pushes from its `dev` branch as `:dev` and from `main` as `:latest`, while this `Dockerfile` always uses `:latest`.
-      After a push from `dev`, decide whether to point `FROM` at `:dev` on this repo's `dev` branch (and back to `:latest` for `main`).
-      Verified: the shared workflow (`msd-live/build-jupyter-notebook`, `notebook-image-build.yml`) runs `docker build --pull -t <image> .` with no
-      `--build-arg`/`--build-context`, so `FROM` is always used as written (`:latest`). Its tag is `dev` for pushes to `dev` or the `trigger-build-dev`
-      dispatch, and `latest` for `main` or `trigger-build-latest`. Image name: `ghcr.io/msd-live/jupyter/rgcam-notebook:<tag>`.
+- [ ] Merge the shared workflow change (`BASE_TAG=$TAG` build arg in `msd-live/build-jupyter-notebook`) to `main` so downstream `dev` builds use `:dev`.
+      Tags from the shared workflow: `dev` for pushes to `dev` or `trigger-build-dev`, `latest` for `main` or `trigger-build-latest`.
+      Image name: `ghcr.io/msd-live/jupyter/rgcam-notebook:<tag>`.
 - [ ] Rebuild with `docker compose build --pull` so a cached old base is not reused, then run all three notebooks again.
 - [ ] Keep `./data:/data` writable in `docker-compose.yml` (no `:ro`).
 - [ ] Decide on open issue 1 (`DATA_DIR`) and 3 (`PROJ_DATA` in the base image).

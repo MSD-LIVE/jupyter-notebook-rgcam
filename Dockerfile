@@ -59,7 +59,7 @@ RUN Rscript -e 'suppressMessages(library(sf)); x <- st_crs(4326); if (is.na(x$in
 # copy the notebooks to the container
 COPY notebooks /home/jovyan/notebooks
 
-# install the msdlive plugin in order for the msdlive labs extension to discover it via entry points and 
+# install the msdlive plugin in order for the msdlive labs extension to discover it via entry points and
 # copy the files to /basex/data dir
 COPY msdlive_hooks /srv/jupyter/extensions/msdlive_hooks
 RUN pip install /srv/jupyter/extensions/msdlive_hooks
