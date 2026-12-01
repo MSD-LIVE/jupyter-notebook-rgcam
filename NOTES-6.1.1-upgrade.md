@@ -1,8 +1,8 @@
 # rgcam notebook on the JupyterHub 6.1.1 base image
 
 Date: 2026-11-25. Base: `msdlive-platform` branch `emudhra-ca-update-v2`
-(see `jupyter/base-jupyter-notebook/NOTES-6.1.1-upgrade.md` there). Only `Dockerfile` changed; the notebooks,
-`entrypoint.sh`, `docker-compose.yml` and `msdlive_hooks` are untouched.
+(see `jupyter/base-jupyter-notebook/NOTES-6.1.1-upgrade.md` there). `Dockerfile` changed for the new base; on 2026-11-30 the three notebooks,
+`entrypoint.sh`, `msdlive_hooks/activate.py` and `docker-compose.yml` also changed to use `DATA_DIR` (open issue 1).
 
 ## What changed in `Dockerfile`
 
@@ -28,31 +28,34 @@ Resulting versions: R 4.5.3, GDAL 3.13.3, PROJ 9.9.0, GEOS 3.14.1, Java 11.0.33 
   Plots and maps were also looked at by hand.
 - eMudhra: Java (the JDK BaseX uses), curl, Python, Node, pip, git, R and Julia all reject the four bad test chains; versions are at or above the advisory minimums.
 
-Running locally: mount the data **writable** at `/data` (`-v "$PWD/data:/data"`). A read-only mount (`:ro`) fails with
-`tbl.basex (Read-only file system)` because BaseX opens its files read-write. Read-only file *permissions* work, because BaseX runs as root;
-that is presumably how production is set up.
+Running locally: mount the data at `/home/jovyan/data` and set `DATA_DIR` to it (as `docker-compose.yml` does; or `-e DATA_DIR=/data -v "$PWD/data:/data"`).
+A Docker `:ro` mount fails with `tbl.basex (Read-only file system)` because BaseX opens its database files read-write; read-only file *permissions* work (BaseX runs as root).
+On AWS `/data` is read-only by MSD-LIVE policy; see open issue 6.
 
 ## Open issues (minor)
 
-1. **`/data` is hard-coded instead of `DATA_DIR`.** Base images set `DATA_DIR` (value `/data`) and the MSD-LIVE templates tell notebook authors to use it
-   rather than assume `/data`. Here `/data` is assumed in three places: `queryFile = "/data/queries.xml"` in all three notebooks,
-   `-Dorg.basex.DBPATH=/data` in `entrypoint.sh`, and the `msdlive_hooks` plugin (which still looks at `/data/basexdb`; its startup error
-   "Source directory '/data/basexdb' does not exist" is harmless and predates this change). The `remoteDBConn('gcamv71_training_basexdb', ...)` cell itself needs no change:
-   the database name is resolved by the BaseX server relative to its `DBPATH`. A fix would be `file.path(Sys.getenv("DATA_DIR", "/data"), "queries.xml")` in the notebooks
-   and `${DATA_DIR:-/data}` in `entrypoint.sh`. Not related to the eMudhra work, so **not changed**; locally you can keep mounting the data at `/data`.
+1. **`DATA_DIR` instead of a hard-coded `/data` (fixed 2026-11-30).** Base images set `DATA_DIR` (value `/data`) and the MSD-LIVE templates tell notebook authors to use it
+   rather than assume `/data`. All three places now read it and fall back to `/data` if it is unset:
+   - in the three notebooks (source lines only; saved output text is untouched)
+   - in `entrypoint.sh`
+   - in `msdlive_hooks/activate.py`
 2. **hdf5 goes from 2.2.0 (base image) to 1.14.6**, because the conda-forge GDAL and netCDF builds require exactly 1.14.6. `h5py` and `pytables` are rebuilt to match
    (same versions). None of the notebooks use HDF5 and `h5py`/`pytables` were not exercised.
+
 3. **`PROJ_DATA`/`GDAL_DATA`** may be needed by any other downstream image that installs `sf`/`terra`. It could be set once in the base image instead.
-4. **Not tested:** startup the way the platform does it (per-user home copy, the `activate` hook, 6-7 GB BaseX heap on a small instance), and anything on AWS.
-5. Docker Engine on the dev laptop is 29.3.0; the advisory asks for 29.9.2 or newer (host software, not part of the image).
+
+4. **BaseX and the read-only `/data` on AWS.** MSD-LIVE policy: `/data` is mounted read-only from S3 and notebooks must not assume write access to it.
+   BaseX writes to its database directory, and `entrypoint.sh` points `DBPATH` at `/data` (commit `19fe9de`, 2025-05-05, "Changed data server path").
+   The earlier design (Feb 2025) had `DBPATH=/basex/data` (still set in `.basex`) and the `activate` hook copied `/data/basexdb` into `/basex/data`; the hook still does that
+   copy, but only if `/data/basexdb` exists, and the local test data has the databases directly under the data folder, not in `basexdb`.
+   Locally, a Docker `:ro` mount breaks BaseX but read-only permissions do not.
+   **Checked 2026-11-30 on the currently deployed (old-base) image:** `rchart` ran and produced charts, so BaseX works with `DBPATH=/data` on the AWS mount.
+   Not yet recorded: the mount options (`findmnt -T /data`) and whether the same holds on the new image, which differs only in the base, `DATA_DIR` handling and the R/GDAL stack.
 
 ## TODO after the new base image is pushed
 
 - [ ] `docker-compose.yml` has no base-image setting: it builds `Dockerfile`, whose `FROM` is `...datascience-notebook:latest`. Until the new base is on GHCR as `latest`
       it builds on the **old** base. Test with the `--build-context` command above, or wait for the push.
-- [ ] Merge the shared workflow change (`BASE_TAG=$TAG` build arg in `msd-live/build-jupyter-notebook`) to `main` so downstream `dev` builds use `:dev`.
-      Tags from the shared workflow: `dev` for pushes to `dev` or `trigger-build-dev`, `latest` for `main` or `trigger-build-latest`.
-      Image name: `ghcr.io/msd-live/jupyter/rgcam-notebook:<tag>`.
 - [ ] Rebuild with `docker compose build --pull` so a cached old base is not reused, then run all three notebooks again.
-- [ ] Keep `./data:/data` writable in `docker-compose.yml` (no `:ro`).
-- [ ] Decide on open issue 1 (`DATA_DIR`) and 3 (`PROJ_DATA` in the base image).
+- [ ] Decide on open issue 2 (hdf5) and 3 (`PROJ_DATA` in the base image).
+- [ ] Run the three notebooks on dev with the new image and confirm BaseX starts on the AWS `/data` mount (open issue 6).

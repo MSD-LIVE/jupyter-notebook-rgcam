@@ -10,7 +10,7 @@ def activate(server_app=None):
        - If it does not exist, prints a message indicating that it is not a symlink.
     3. Defines a function `copy_function` to copy files from source to destination if the destination
        does not exist or if the source file is newer than the destination file.
-    4. Copies everything from '/data' to '/basex/data/'.
+    4. Copies everything from '$DATA_DIR/basexdb' (default '/data/basexdb') to '/basex/data/'.
     """
     server_app.log.info(f"Plugin has been activated! server_app {server_app}")
     
@@ -22,8 +22,9 @@ def activate(server_app=None):
         server_app.log.info(f"'{symlink_path}' is not a symlink.")
     
     
-    # Recursively copy everything from '/data' to /basex/data/
-    source_path = '/data/basexdb' #/data will be read only
+    # Recursively copy everything from $DATA_DIR/basexdb (default /data/basexdb) to /basex/data/
+    data_dir = os.environ.get('DATA_DIR', '/data')
+    source_path = os.path.join(data_dir, 'basexdb')  # the data dir will be read only
     dest_path = "/basex/data"
     
     if not os.path.exists(source_path):

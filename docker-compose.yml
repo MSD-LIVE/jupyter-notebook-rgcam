@@ -9,6 +9,12 @@ services:
     image: ghcr.io/msd-live/jupyter/rgcam-notebook:latest
     ports:
       - "8888:8888"
+    environment:
+      # On AWS the dataset is mounted at /data and DATA_DIR points to it. Locally we mount it somewhere
+      # else and set DATA_DIR explicitly, so anything that hard-codes /data fails here, not on AWS.
+      - DATA_DIR=/home/jovyan/data
     volumes:
-      - ./data:/data
+      # Note: a Docker ":ro" mount breaks BaseX (it opens its DB files read-write), unlike AWS's
+      # read-only /data. See open issue 6 in NOTES-6.1.1-upgrade.md.
+      - ./data:/home/jovyan/data
       - ./notebooks:/home/jovyan/notebooks
