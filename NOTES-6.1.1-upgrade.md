@@ -19,12 +19,15 @@
 Resulting versions: R 4.5.3, GDAL 3.13.3, PROJ 9.9.0, GEOS 3.14.1, Java 11.0.33 (BaseX 9.5.2), rgcam 1.2.0.
 
 
-## Open issues (minor)
+## DATA_DIR changes
 
 1. **`DATA_DIR` instead of a hard-coded `/data` (fixed 2026-11-30).** Base images set `DATA_DIR` (value `/data`) and the MSD-LIVE templates tell notebook authors to use it
    rather than assume `/data`. All three places now read it and fall back to `/data` if it is unset:
    - in the three notebooks (source lines only; saved output text is untouched)
    - in `entrypoint.sh`
    - in `msdlive_hooks/activate.py`
-2. **hdf5 goes from 2.2.0 (base image) to 1.14.6**, because the conda-forge GDAL and netCDF builds require exactly 1.14.6. `h5py` and `pytables` are rebuilt to match
+
+## Open items - minor
+
+1. **hdf5 goes from 2.2.0 (base image) to 1.14.6**, because the conda-forge GDAL and netCDF builds require exactly 1.14.6. `h5py` and `pytables` are rebuilt to match
    (same versions). None of the notebooks use HDF5 and `h5py`/`pytables` were not exercised.
