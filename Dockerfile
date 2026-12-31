@@ -47,7 +47,7 @@ ENV PROJ_DATA=${CONDA_DIR}/share/proj \
 RUN apt-get update && apt-get install -y g++
 RUN R -e "remotes::install_github('JGCRI/jgcricolors', dependencies=TRUE)"
 RUN R -e "remotes::install_github('JGCRI/rchart', dependencies=TRUE)"
-RUN R -e "remotes::install_github('JGCRI/rmap', dependencies=TRUE)"
+RUN R -e "options(timeout=300); remotes::install_github('JGCRI/rmap', dependencies=TRUE)"
 
 # install.packages() only warns when a package fails to build, so the build would stay green with a
 # broken image. Fail the build if a package the notebooks use cannot be loaded.
